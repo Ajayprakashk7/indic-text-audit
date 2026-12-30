@@ -25,6 +25,27 @@ export const VIRAMAS = new Set([
 export const MALAYALAM_VIRAMA = 0x0d4d;
 export const BENGALI_VIRAMA = 0x09cd;
 
+/** Unicode 17 §12.9, Special Cases Involving rra: this exact legacy
+ * sequence may encode a stacked or a side-by-side conjunct. Without
+ * provenance it is not safe to choose either representation. */
+export const MALAYALAM_AMBIGUOUS_N_RRA = "\u0D28\u0D4D\u200D\u0D31";
+export function isAmbiguousMalayalamRra(na: number, virama: number, joiner: number, rra: number): boolean {
+  return na === 0x0d28 && virama === MALAYALAM_VIRAMA && joiner === ZWJ && rra === 0x0d31;
+}
+
+/** Unicode 17 §12.9 recognizes the exact no-joiner legacy conjunct as
+ * equivalent to the modern stacked form. It does not license guessing the
+ * ambiguous ZWJ version or conflating a visible candrakkala request. */
+export const MALAYALAM_LEGACY_N_RRA = "\u0D28\u0D4D\u0D31";
+export const MALAYALAM_STACKED_N_RRA = "\u0D7B\u0D4D\u0D31";
+export const MALAYALAM_EXPLICIT_N_RRA = "\u0D28\u0D4D\u200C\u0D31";
+export function isLegacyMalayalamRra(na: number, virama: number, rra: number): boolean {
+  return na === 0x0d28 && virama === MALAYALAM_VIRAMA && rra === 0x0d31;
+}
+export function isExplicitMalayalamRra(na: number, virama: number, joiner: number, rra: number): boolean {
+  return na === 0x0d28 && virama === MALAYALAM_VIRAMA && joiner === ZWNJ && rra === 0x0d31;
+}
+
 /**
  * Malayalam atomic chillu (U+0D7A–U+0D7F) and the legacy encoding
  * consonant + U+0D4D VIRAMA + U+200D ZWJ for the same letter.

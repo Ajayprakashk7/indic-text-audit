@@ -16,13 +16,26 @@ Run `node dist/cli.js rules` for the same catalogue from the binary.
 | U+0D7E ൾ | U+0D33 U+0D4D U+200D | chillu-ll |
 | U+0D7F ൿ | U+0D15 U+0D4D U+200D | chillu-k |
 
-- **ITA002** legacy chillu (error, safe-fix): rewritten to the atomic chillu.
+- **ITA002** ordinary legacy chillu (error, safe-fix): rewritten to the atomic chillu, except the ambiguous sequence covered by ITA024.
 - **ITA003** atomic chillu + stray ZWJ/ZWNJ (error, safe-fix): joiner removed.
 - **ITA004** other consonant + virama + ZWJ (warning, report-only): no atomic
   equivalent exists; this is a deliberate explicit half-form.
 - **ITA023** chillu consonant + virama at a word boundary, no ZWJ (info,
   report-only): renders as a chillu but does not match atomic text; the
   search key folds it.
+- **ITA024** ambiguous legacy na + virama + ZWJ + rra (error,
+  report-only): U+0D28 U+0D4D U+200D U+0D31 may represent either the
+  stacked U+0D7B U+0D4D U+0D31 or side-by-side U+0D7B U+0D31 form.
+  As explained in [Unicode 17, section 12.9, Special Cases Involving rra](https://unicode.org/versions/Unicode17.0.0/core-spec/chapter-12/),
+  the correct interpretation depends on source provenance. Both fix and
+  search key retain this exact ambiguous sequence; a human must resolve it.
+- **ITA025** no-joiner legacy na + virama + rra (info, report-only):
+  U+0D28 U+0D4D U+0D31 is equivalent for search to U+0D7B U+0D4D U+0D31
+  per the same Unicode section. The source spelling is unchanged by fix.
+- **ITA011** remains an informational notice on the visible-candrakkala
+  n-rra choice U+0D28 U+0D4D U+200C U+0D31. It is not a word-final chillu
+  (ITA023); the source and search key retain this exact sequence, so it
+  does not merge with the four other forms.
 
 ## Two-part vowel signs (ITA005, error, safe-fix)
 

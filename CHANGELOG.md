@@ -8,6 +8,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Recognize the exact no-joiner Malayalam legacy n-rra conjunct (ITA025,
+  informational): search matches the Unicode-recommended stacked spelling
+  but fix preserves the original. The explicit visible-candrakkala ZWNJ
+  n-rra is no longer misclassified as word-final or folded to side-by-side.
+  Rebuild affected search indexes.
+
+
+- Report ambiguous Malayalam legacy na + virama + ZWJ + rra (ITA024)
+  without selecting stacked or side-by-side spellings. Fix preserves the
+  exact sequence, and search keys no longer silently merge it with either
+  interpretation. Rebuild affected existing indexes.
+
 - The CLI now rejects invalid configuration keys and values before reading
   inputs or writing fixes. Error messages identify the file and setting.
 - The CLI entry point also runs from Windows paths and paths with spaces.
