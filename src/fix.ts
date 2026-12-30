@@ -16,6 +16,7 @@ import {
   ZWSP,
   codepointDump,
   cpString,
+  protectedJoiner,
 } from "./rules/tables.js";
 
 /**
@@ -154,13 +155,13 @@ export function fixText(text: string, policy: PolicyOptions = {}): FixResult {
     if (cp === ZWJ) {
       const phala = prev === BENGALI_VIRAMA && (at(arr, i + 1) === 0x09af || at(arr, i + 1) === 0x09b0);
       if (phala) return [1, "", "ITA009"];
-      if (!VIRAMAS.has(prev)) return [1, "", "ITA010"];
+      if (!VIRAMAS.has(prev) && !protectedJoiner(arr[i-1]?.ch ?? "", arr[i+1]?.ch ?? "")) return [1, "", "ITA010"];
       return null; // after virama: legitimate half-form request
     }
     if (cp === ZWNJ && policy.stripStrayZwnj) {
       const phala = prev === BENGALI_VIRAMA && (at(arr, i + 1) === 0x09af || at(arr, i + 1) === 0x09b0);
       if (phala) return [1, "", "ITA009"];
-      if (!VIRAMAS.has(prev)) return [1, "", "ITA012"];
+      if (!VIRAMAS.has(prev) && !protectedJoiner(arr[i-1]?.ch ?? "", arr[i+1]?.ch ?? "")) return [1, "", "ITA012"];
       return null; // ZWNJ after virama is never removed
     }
     return null;
@@ -226,8 +227,15 @@ export function fixText(text: string, policy: PolicyOptions = {}): FixResult {
     } else {
       // Removal (or a later pass rewrote the emitted item): the change sits
       // where the next surviving item from at/after origEnd begins.
-      const next = items.find((item) => item.origStart >= p.origEnd);
-      newOffset = next ? (itemOffsets.get(next) as number) : fixed.length;
+      // Passes preserve nondecreasing original starts. A binary lower bound
+      // avoids a whole-output scan for every removal in large corpora.
+      let lo = 0, hi = items.length;
+      while (lo < hi) {
+        const mid = lo + ((hi - lo) >>> 1);
+        if (items[mid].origStart < p.origEnd) lo = mid + 1;
+        else hi = mid;
+      }
+      newOffset = lo < items.length ? (itemOffsets.get(items[lo]) as number) : fixed.length;
     }
     return {
       ruleId: p.ruleId,

@@ -239,6 +239,17 @@ export const BIDI_CONTROLS = new Set([
 ]);
 export const BIDI_MARKS = new Set([0x200e, 0x200f, 0x061c]); // LRM, RLM, ALM
 
+/** Context outside the supported Indic/Latin repair model is protected.
+ * Emoji joiners (including skin tones and variation selectors) and contextual
+ * joins in other scripts may be meaningful; never normalize them as junk. */
+export function protectedJoiner(previous: string, next: string): boolean {
+  return [previous, next].some(ch => {
+    if (!ch) return false;
+    if (/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Variation_Selector}]/u.test(ch)) return true;
+    return /[\p{L}\p{M}]/u.test(ch) && scriptOf(ch.codePointAt(0)!) === null;
+  });
+}
+
 export function codepointDump(text: string): string {
   if (text.length === 0) return "(empty)";
   return [...text]

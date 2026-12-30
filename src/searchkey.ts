@@ -8,6 +8,7 @@ import {
   ZWNJ,
   cpString,
   indicDigit,
+  protectedJoiner,
 } from "./rules/tables.js";
 
 /**
@@ -19,7 +20,7 @@ import {
  * 3. Devanagari nasal + virama before a homorganic stop folds to anusvara
  *    (all scripts only with foldAnusvaraAllScripts — in Malayalam/Bengali
  *    the nasal conjunct is standard spelling, so folding is opt-in).
- * 4. Remaining ZWJ/ZWNJ are removed (explicit-halant and conjunct
+ * 4. Remaining Indic/Latin-context ZWJ/ZWNJ are removed (explicit-halant and conjunct
  *    spellings of the same word must find each other).
  * 5. Indic digits fold to ASCII digits.
  * 6. Case-fold (lowercase, ß -> ss).
@@ -57,8 +58,13 @@ export function searchKey(text: string, options: SearchKeyOptions = {}): string 
     s = out.join("");
   }
 
-  // (4) joiners out
-  s = s.replace(new RegExp(`[${cpString(ZWJ)}${cpString(ZWNJ)}]`, "g"), "");
+  // (4) Fold joiners only in the supported script context; preserve emoji
+  // and contextual non-Indic joins so unrelated meanings do not collide.
+  const chars = [...s];
+  s = chars.filter((ch, i) => {
+    const cp = ch.codePointAt(0);
+    return (cp !== ZWJ && cp !== ZWNJ) || protectedJoiner(chars[i-1] ?? "", chars[i+1] ?? "");
+  }).join("");
 
   // (5) digits
   s = [...s].map((ch) => {

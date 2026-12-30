@@ -228,3 +228,9 @@ test("rule catalogue is complete and self-consistent", () => {
     assert.ok(rule.explanation.length > 40);
   }
 });
+
+test("emoji ZWJ sequences and non-Indic contextual joiners are not stray findings", () => {
+  for (const text of ["കേരളം 👩‍💻","👩🏽‍💻","👩‍❤️‍💋‍👩","می‌روم","م‍ر"]) {
+    assert.ok(!rules(text).some(id=>["ITA010","ITA012"].includes(id)),text);
+  }
+});

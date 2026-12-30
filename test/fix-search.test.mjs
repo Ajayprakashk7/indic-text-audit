@@ -99,3 +99,27 @@ test("clustering is deterministic regardless of input order of distinct keys", (
   assert.deepEqual(first, [...first].sort((x, y) => x.localeCompare(y)));
   assert.deepEqual(new Set(first), new Set(second));
 });
+
+test("meaningful emoji and non-Indic joiners survive safe repair and indexing", () => {
+  for (const original of ["കേരളം 👩‍💻","👩🏽‍💻","👩‍❤️‍💋‍👩","می‌روم","م‍ر"]) {
+    const fixed=fixText(original,{stripStrayZwnj:true});
+    assert.equal(fixed.text,original);
+    assert.equal(fixed.changes.length,0);
+    assert.equal(searchKey(original),original);
+    const stripped=original.replace(/[\u200C\u200D]/gu,"");
+    assert.notEqual(searchKey(original),searchKey(stripped));
+  }
+});
+
+test("dense removals preserve every UTF-16 offset without changing remaining text", () => {
+  const count=4000, original="a\u200B".repeat(count);
+  const r=fixText(original);
+  assert.equal(r.text,"a".repeat(count));
+  assert.equal(r.changes.length,count);
+  for(let i=0;i<count;i++) {
+    assert.equal(r.changes[i].originalOffset,i*2+1);
+    assert.equal(r.changes[i].newOffset,i+1);
+    assert.equal(r.changes[i].before,"\u200B");
+    assert.equal(r.changes[i].after,"");
+  }
+});

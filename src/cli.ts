@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { mkdirSync, readFileSync, writeFileSync, lstatSync, renameSync, unlinkSync, realpathSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseConfig, FAIL_ON, type Config } from "./config.js";
 import { fixText } from "./fix.js";
 import { expandInputs, loadFile, serializeCsv, type LoadedFile } from "./io.js";
@@ -121,6 +122,26 @@ function loadAll(paths: string[], options: { fields?: string[]; idField?: string
   return expanded.map((p) => loadFile(p, options));
 }
 
+/** All newly created report/copy files use exclusive creation. Preflight
+ * the whole named set so ordinary collisions do not produce partial output. */
+function assertNewOutputs(paths: string[]): void {
+  const names = new Set<string>();
+  for (const path of paths) {
+    // Resolve an existing parent when possible (catches ordinary aliases).
+    let full = resolve(path);
+    try { full = join(realpathSync(dirname(full)), basename(full)); }
+    catch (err) { if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err; }
+    if (names.has(full)) throw new Error("Output paths collide; choose distinct new destinations.");
+    names.add(full);
+    try { lstatSync(path); throw new Error("Output already exists; choose a new destination."); }
+    catch (err) { if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err; }
+  }
+}
+function writeNew(path: string, value: string): void {
+  mkdirSync(dirname(path) || ".", { recursive: true });
+  writeFileSync(path, value, { flag: "wx", mode: 0o600 });
+}
+
 function cmdAnalyze(args: Args): number {
   const config = loadConfig(args.flags);
   const options = resolveOptions(args.flags, config);
@@ -138,12 +159,17 @@ function cmdAnalyze(args: Args): number {
   const out = flagString(args.flags, "out");
   const format = flagString(args.flags, "format") ?? (out ? "all" : "md");
   if (!["json", "md", "html", "all"].includes(format)) throw new Error(`Invalid --format: ${format}`);
+  const keysOut = flagString(args.flags, "keys-out");
   if (out) {
-    mkdirSync(out, { recursive: true });
     const name = flagString(args.flags, "name") ?? "indic-text-audit-report";
-    if (format === "json" || format === "all") writeFileSync(join(out, `${name}.json`), JSON.stringify(report, null, 2) + "\n");
-    if (format === "md" || format === "all") writeFileSync(join(out, `${name}.md`), renderMarkdown(report));
-    if (format === "html" || format === "all") writeFileSync(join(out, `${name}.html`), renderHtml(report));
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(name) || name.endsWith("."))
+      throw new Error("Invalid report base name.");
+    const entries: [string, string][] = [];
+    if (format === "json" || format === "all") entries.push([join(out, `${name}.json`), JSON.stringify(report, null, 2) + "\n"]);
+    if (format === "md" || format === "all") entries.push([join(out, `${name}.md`), renderMarkdown(report)]);
+    if (format === "html" || format === "all") entries.push([join(out, `${name}.html`), renderHtml(report)]);
+    assertNewOutputs([...entries.map(([p]) => p), ...(keysOut ? [keysOut] : [])]);
+    for (const [p, value] of entries) writeNew(p, value);
     console.log(`Reports written to ${out} (${name}.*)`);
   } else if (format === "json") {
     console.log(JSON.stringify(report, null, 2));
@@ -153,7 +179,6 @@ function cmdAnalyze(args: Args): number {
     console.log(renderMarkdown(report));
   }
 
-  const keysOut = flagString(args.flags, "keys-out");
   if (keysOut) writeKeys(files, keysOut);
 
   console.error(
@@ -166,8 +191,8 @@ function cmdAnalyze(args: Args): number {
 
 function writeKeys(files: LoadedFile[], outPath: string): void {
   const rows = files.flatMap((f) => f.records.map((r) => ({ id: r.id, key: searchKey(r.text) })));
-  mkdirSync(dirname(outPath) || ".", { recursive: true });
-  writeFileSync(outPath, serializeCsv(["id", "key"], rows));
+  assertNewOutputs([outPath]);
+  writeNew(outPath, serializeCsv(["id", "key"], rows));
 }
 
 function cmdKeys(args: Args): number {
@@ -198,8 +223,10 @@ function cmdFix(args: Args): number {
   const files = loadAll(args.paths, options);
   const idField = options.idField ?? "id";
   let totalChanges = 0;
+  const targets = files.map(file => inPlace ? file.path : join(out as string, basename(file.path)));
+  assertNewOutputs(targets.flatMap(p => inPlace ? [`${p}.offsets.json`] : [p, `${p}.offsets.json`]));
 
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     const changes: Array<Record<string, unknown>> = [];
     let fixedRaw: string;
     if (file.kind === "text") {
@@ -224,11 +251,32 @@ function cmdFix(args: Args): number {
         : rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
     }
     totalChanges += changes.length;
-    const target = inPlace ? file.path : join(out as string, basename(file.path));
-    mkdirSync(dirname(target) || ".", { recursive: true });
-    writeFileSync(target, fixedRaw);
+    const target = targets[index];
     const mapPath = `${target}.offsets.json`;
-    writeFileSync(mapPath, JSON.stringify({ file: file.display, sha256Before: file.sha256, changes }, null, 2) + "\n");
+    const map = JSON.stringify({ file: file.display, sha256Before: file.sha256, changes }, null, 2) + "\n";
+    if (inPlace) {
+      // Explicit in-place mode, only in trusted directories. Stage a replacement
+      // beside the original, use no broader permission bits, and recheck source bytes.
+      const original = lstatSync(target);
+      if (!original.isFile() || original.nlink !== 1 || loadFile(target).sha256 !== file.sha256)
+        throw new Error("In-place source changed or is not a single-link regular file.");
+      const temp = join(dirname(target), `.ita-${randomUUID()}.tmp`);
+      let created = false;
+      try {
+        writeFileSync(temp, fixedRaw, { flag: "wx", mode: original.mode & 0o777 });
+        created = true;
+        const current = lstatSync(target);
+        if (!current.isFile() || current.nlink !== 1 || original.ino !== current.ino ||
+            original.dev !== current.dev || loadFile(target).sha256 !== file.sha256)
+          throw new Error("In-place source changed; retry with a stable snapshot.");
+        writeNew(mapPath, map);
+        renameSync(temp, target);
+        created = false;
+      } finally { if (created) unlinkSync(temp); }
+    } else {
+      writeNew(target, fixedRaw);
+      writeNew(mapPath, map);
+    }
     console.log(`${file.display}: ${changes.length} changes -> ${target} (offset map: ${mapPath})`);
   }
   console.error(`indic-text-audit fix: ${totalChanges} changes across ${files.length} files`);
@@ -268,6 +316,9 @@ export function main(argv: string[]): number {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
-}
+let invokedDirectly = false;
+try {
+  invokedDirectly = Boolean(process.argv[1]) &&
+    realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+} catch { invokedDirectly = false; }
+if (invokedDirectly) process.exitCode = main(process.argv.slice(2));

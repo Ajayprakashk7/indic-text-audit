@@ -15,8 +15,9 @@ Pipeline, in order:
    U+0902. Other scripts only with `foldAnusvaraAllScripts`, because in
    Malayalam/Bengali the nasal conjunct is standard spelling and folding it
    by default would over-merge.
-4. **Remaining ZWJ/ZWNJ removed**, so explicit-halant and conjunct
-   spellings of the same word find each other.
+4. **Remaining supported-context ZWJ/ZWNJ removed**, so explicit-halant and conjunct
+   spellings of the same word find each other. Emoji and non-Indic contextual
+   joiners are preserved; rebuild keys when upgrading after this change.
 5. **Indic digits fold to ASCII** (e.g. Malayalam ൨ U+0D68 → `2`).
 6. **Case-fold**: lowercase, with ß → ss.
 7. **Punctuation folds to a space** (Unicode `\p{P}` plus danda
