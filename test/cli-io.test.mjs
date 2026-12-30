@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, symlinkSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -157,4 +157,68 @@ test("directory input is walked recursively and deterministically", () => {
   const report = JSON.parse(result.stdout);
   assert.equal(report.totals.files, 2);
   assert.equal(result.status, 1);
+});
+
+test("CSV malformed quote structure, duplicate headers and ragged rows fail without discarding data", () => {
+  for (const csv of ["id,body\n1,\"unterminated\n","id,body\n1,\"ok\"tail\n","id,body,body\n1,a,b\n","id,body\n1,a,b\n","id,body\n1\n","id,body\n1,a\"b\n"]) {
+    assert.throws(()=>parseCsv(csv),/CSV/i);
+  }
+  const special=parseCsv("__proto__,body\ntext,other\n");
+  assert.equal(Object.getOwnPropertyDescriptor(special.rows[0],"__proto__").value,"text");
+  assert.equal(serializeCsv(special.headers,special.rows),"__proto__,body\ntext,other\n");
+  const quoted=parseCsv('"a,b"\n""\n');
+  assert.deepEqual(parseCsv(serializeCsv(quoted.headers,quoted.rows)),quoted);
+});
+
+test("input reader rejects invalid UTF-8, symlinks and supported-extension FIFO without a blocking read", () => {
+  const dir=mkdtempSync(join(tmpdir(),"ita-safe-input-"));
+  const invalid=join(dir,"invalid.txt");
+  writeFileSync(invalid,Buffer.from([0xc0,0xaf]));
+  assert.equal(run(["analyze",invalid]).status,2);
+  if(process.platform!=="win32") {
+    const link=join(dir,"link.txt");
+    symlinkSync(invalid,link);
+    const linked=run(["analyze",link]);
+    assert.equal(linked.status,2);
+    const fifo=join(dir,"pipe.txt");
+    assert.equal(spawnSync("mkfifo",[fifo]).status,0);
+    const result=run(["analyze",fifo],{timeout:3000});
+    assert.equal(result.error,undefined);
+    assert.equal(result.status,2);
+  }
+});
+
+test("copy-mode fix refuses original, existing output and flattened basename collisions", () => {
+  const root=mkdtempSync(join(tmpdir(),"ita-collision-"));
+  const a=join(root,"a"), b=join(root,"b"), out=join(root,"out");
+  for(const d of [a,b,out]) mkdirSync(d);
+  for(const d of [a,b]) writeFileSync(join(d,"same.txt"),AVAN_LEGACY);
+  assert.equal(run(["fix",join(a,"same.txt"),"--out",a]).status,2);
+  assert.equal(readFileSync(join(a,"same.txt"),"utf8"),AVAN_LEGACY);
+  assert.equal(run(["fix",join(a,"same.txt"),join(b,"same.txt"),"--out",out]).status,2);
+  assert.equal(existsSync(join(out,"same.txt")),false);
+  writeFileSync(join(out,"same.txt"),"existing");
+  assert.equal(run(["fix",join(a,"same.txt"),"--out",out]).status,2);
+  assert.equal(readFileSync(join(out,"same.txt"),"utf8"),"existing");
+});
+
+test("report and keys never overwrite existing output; report names cannot escape", () => {
+  const dir=mkdtempSync(join(tmpdir(),"ita-report-"));
+  const input=join(dir,"source.txt");
+  writeFileSync(input,AVAN_LEGACY);
+  assert.equal(run(["keys",input,"--out",input]).status,2);
+  assert.equal(readFileSync(input,"utf8"),AVAN_LEGACY);
+  assert.equal(run(["analyze",input,"--out",dir,"--name","../escape"]).status,2);
+  const r=join(dir,"result.json");
+  writeFileSync(r,"previous");
+  assert.equal(run(["analyze",input,"--out",dir,"--name","result"]).status,2);
+  assert.equal(readFileSync(r,"utf8"),"previous");
+});
+
+test("in-place mode refuses an existing offset map before changing source", () => {
+  const dir=mkdtempSync(join(tmpdir(),"ita-inplace-"));
+  const input=join(dir,"source.txt");
+  writeFileSync(input,AVAN_LEGACY);writeFileSync(input+".offsets.json","previous");
+  assert.equal(run(["fix",input,"--in-place"]).status,2);
+  assert.equal(readFileSync(input,"utf8"),AVAN_LEGACY);
 });

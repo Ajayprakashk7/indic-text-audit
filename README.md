@@ -52,6 +52,8 @@ node dist/cli.js analyze examples/corpus.csv --fields title,body
 # Verdict: FAIL on the bundled fixture — see Sample run below
 ```
 
+Inputs must be stable, regular UTF-8 files (up to 64 MiB per file); symlinks, non-regular files, malformed CSV quoting/headers/row lengths and invalid UTF-8 fail explicitly instead of silently dropping data. Use trusted input and output directories; this is not a filesystem sandbox. Reports, keys and copy-mode fixes require new destinations; duplicate output names are rejected. Explicit in-place fixes stage the replacement beside the original and recheck bytes before renaming. Multi-file writes are not atomic: after an IO failure inspect the outputs before retrying.
+
 Requires Node.js >= 20. No runtime dependencies (TypeScript is a dev
 dependency only).
 
