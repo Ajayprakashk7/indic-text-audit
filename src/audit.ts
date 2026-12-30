@@ -19,6 +19,9 @@ import {
   codepointDump,
   indicDigit,
   protectedJoiner,
+  isAmbiguousMalayalamRra,
+  isLegacyMalayalamRra,
+  isExplicitMalayalamRra,
   scriptOf,
 } from "./rules/tables.js";
 
@@ -88,6 +91,28 @@ export function auditText(text: string): AuditResult {
     const cp = cps[i].cp;
     const prev = at(i - 1);
     const next = at(i + 1);
+
+    // The legacy na + virama + ZWJ + rra is inherently ambiguous.
+    // Report the exact span and do not label its prefix as a safe fix.
+    if (isAmbiguousMalayalamRra(cp, next, at(i + 2), at(i + 3))) {
+      push("ITA024", i, i + 4,
+        "Ambiguous legacy Malayalam na + virama + ZWJ + rra: may encode a stacked or side-by-side form. Preserve the sequence and review its source.");
+      i += 2;
+      continue;
+    }
+
+    // The no-joiner legacy conjunct has a documented unambiguous modern
+    // equivalent for indexing, but source bytes remain archival evidence.
+    if (isLegacyMalayalamRra(cp, next, at(i + 2))) {
+      push("ITA025", i, i + 3,
+        "Legacy Malayalam na + virama + rra is search-equivalent to the modern stacked chillu-n + virama + rra. Original spelling retained.");
+      i += 1;
+      continue;
+    }
+    // A visible candrakkala request is not a word-final bare chillu.
+    // Continue through its virama and ZWNJ so the ordinary ITA011 notice
+    // is still emitted at the explicit joiner.
+    if (isExplicitMalayalamRra(cp, next, at(i + 2), at(i + 3))) continue;
 
     // Malayalam legacy chillu: consonant + virama + ZWJ
     const chillu = CHILLU_BY_CONSONANT.get(cp);

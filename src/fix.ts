@@ -17,6 +17,7 @@ import {
   codepointDump,
   cpString,
   protectedJoiner,
+  isAmbiguousMalayalamRra,
 } from "./rules/tables.js";
 
 /**
@@ -103,6 +104,8 @@ export function fixText(text: string, policy: PolicyOptions = {}): FixResult {
   // Pass 1: Malayalam chillu (legacy -> atomic; atomic + stray joiner -> atomic)
   pass((arr, i) => {
     const chillu = CHILLU_BY_CONSONANT.get(arr[i].cp);
+    // No provenance: keep the exact ambiguous four-codepoint sequence.
+    if (isAmbiguousMalayalamRra(arr[i].cp, at(arr, i + 1), at(arr, i + 2), at(arr, i + 3))) return null;
     if (chillu && at(arr, i + 1) === MALAYALAM_VIRAMA && at(arr, i + 2) === ZWJ) {
       return [3, cpString(chillu.atomic), "ITA002"];
     }

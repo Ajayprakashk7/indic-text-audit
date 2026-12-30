@@ -16,7 +16,7 @@ export const RULES: RuleInfo[] = [
   {
     id: "ITA002", name: "malayalam-legacy-chillu", severity: "error", fixClass: "safe-fix",
     scripts: "Malayalam", codepoints: "U+0D23/U+0D28/U+0D30/U+0D32/U+0D33/U+0D15 + U+0D4D + U+200D -> U+0D7A–U+0D7F",
-    explanation: "Legacy chillu encoding (consonant + virama + ZWJ) instead of the atomic chillu letter U+0D7A–U+0D7F. Visually identical, but it does not match atomic-chillu text in search or dedupe. Fix rewrites to the atomic chillu.",
+    explanation: "Legacy chillu encoding (consonant + virama + ZWJ) instead of an atomic chillu. Fix rewrites ordinary recognized sequences to the atomic chillu; ambiguous na + virama + ZWJ + rra is handled separately by ITA024.",
   },
   {
     id: "ITA003", name: "malayalam-chillu-stray-joiner", severity: "error", fixClass: "safe-fix",
@@ -63,7 +63,7 @@ export const RULES: RuleInfo[] = [
   {
     id: "ITA011", name: "zwnj-after-virama", severity: "info", fixClass: "report-only",
     scripts: "all Indic", codepoints: "virama + U+200C",
-    explanation: "ZWNJ after a virama requests the explicit halant form instead of a conjunct. That is a deliberate, visible shaping choice, so it is reported for awareness and never removed by fix. The search key folds it so both spellings are findable.",
+    explanation: "ZWNJ after a virama requests the explicit halant form instead of a conjunct. That is a deliberate, visible shaping choice, so it is reported for awareness and never removed by fix. The search key generally folds it; the exact Malayalam visible-candrakkala n-rra sequence is preserved as distinct.",
   },
   {
     id: "ITA012", name: "stray-zwnj", severity: "warning", fixClass: "policy-fix",
@@ -123,7 +123,17 @@ export const RULES: RuleInfo[] = [
   {
     id: "ITA023", name: "malayalam-chillu-no-joiner", severity: "info", fixClass: "report-only",
     scripts: "Malayalam", codepoints: "U+0D15/U+0D23/U+0D28/U+0D30/U+0D32/U+0D33 + U+0D4D at a word boundary",
-    explanation: "Chillu consonant + virama with no ZWJ at the end of a word, where the atomic chillu (U+0D7A–U+0D7F) is the usual spelling. It renders as a chillu in most fonts but does not match atomic text. Reported only (rewriting could affect deliberate explicit-halant styles); the search key folds it to the atomic chillu.",
+    explanation: "Chillu consonant + virama with no ZWJ at the end of a word, where the atomic chillu (U+0D7A–U+0D7F) is the usual spelling. It renders as a chillu in most fonts but does not match atomic text. Reported only (rewriting could affect deliberate explicit-halant styles); the search key folds it to the atomic chillu. Excludes the documented medial ambiguous and explicit visible-candrakkala n-rra sequences.",
+  },
+  {
+    id: "ITA024", name: "malayalam-ambiguous-legacy-rra", severity: "error", fixClass: "report-only",
+    scripts: "Malayalam", codepoints: "U+0D28 U+0D4D U+200D U+0D31",
+    explanation: "Unicode 17 section 12.9 identifies this legacy sequence as ambiguous between stacked and side-by-side Malayalam forms. Review the original source; neither fixing nor search-key matching silently resolves it.",
+  },
+  {
+    id: "ITA025", name: "malayalam-legacy-stacked-rra", severity: "info", fixClass: "report-only",
+    scripts: "Malayalam", codepoints: "U+0D28 U+0D4D U+0D31 equivalent to U+0D7B U+0D4D U+0D31 for search",
+    explanation: "Unicode 17 section 12.9 identifies the no-joiner legacy conjunct as equivalent to the modern stacked representation. The search key folds it; fix preserves the original spelling and offsets. Distinct ZWJ and explicit ZWNJ forms are not folded to it.",
   },
 ];
 

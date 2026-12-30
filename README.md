@@ -192,6 +192,8 @@ Run `npm run example` to produce a new verified example set in a uniquely create
 | ITA021 | punctuation-spacing | info | policy-fix | all |
 | ITA022 | control-character | error | safe-fix | all |
 | ITA023 | malayalam-chillu-no-joiner | info | report-only | Malayalam |
+| ITA024 | malayalam-ambiguous-legacy-rra | error | report-only | Malayalam |
+| ITA025 | malayalam-legacy-stacked-rra | info | report-only | Malayalam |
 
 Full codepoint tables and rationale: [docs/rules.md](docs/rules.md).
 Search-key specification: [docs/search-key.md](docs/search-key.md).

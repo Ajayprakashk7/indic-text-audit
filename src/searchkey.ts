@@ -3,6 +3,10 @@ import { fixText } from "./fix.js";
 import {
   CHILLU_BY_CONSONANT,
   MALAYALAM_VIRAMA,
+  MALAYALAM_AMBIGUOUS_N_RRA,
+  MALAYALAM_LEGACY_N_RRA,
+  MALAYALAM_STACKED_N_RRA,
+  MALAYALAM_EXPLICIT_N_RRA,
   NASAL_VARIANTS,
   ZWJ,
   ZWNJ,
@@ -16,12 +20,14 @@ import {
  * 1. Safe fixes: NFC, atomic chillu, two-part vowel composition, nukta
  *    decomposition, invisible-junk and stray-ZWJ removal.
  * 2. Malayalam word-final chillu consonant + virama (no joiner) folds to
- *    the atomic chillu.
+ *    the atomic chillu. Exact no-joiner legacy na-virama-rra also folds
+ *    to the Unicode-recommended stacked representation (source preserved).
  * 3. Devanagari nasal + virama before a homorganic stop folds to anusvara
  *    (all scripts only with foldAnusvaraAllScripts — in Malayalam/Bengali
  *    the nasal conjunct is standard spelling, so folding is opt-in).
- * 4. Remaining Indic/Latin-context ZWJ/ZWNJ are removed (explicit-halant and conjunct
- *    spellings of the same word must find each other).
+ * 4. Remaining Indic/Latin-context ZWJ/ZWNJ are removed except protected
+ *    contextual joins, unresolved Malayalam na-virama-ZWJ-rra and its
+ *    distinct explicit visible-candrakkala ZWNJ form.
  * 5. Indic digits fold to ASCII digits.
  * 6. Case-fold (lowercase, ß -> ss).
  * 7. Punctuation (incl. danda) folds to a space; whitespace collapses.
@@ -30,8 +36,14 @@ import {
 export function searchKey(text: string, options: SearchKeyOptions = {}): string {
   let s = fixText(text).text;
 
-  // (2) word-final chillu without joiner -> atomic
-  s = s.replace(/[\u0D15\u0D23\u0D28\u0D30\u0D32\u0D33]\u0D4D(?![\p{L}\p{M}])/gu, (match) => {
+  // (2) Exact Unicode-recommended legacy conjunct equivalence for indexing.
+  // Never rewrite source bytes in fixText.
+  s = s.replaceAll(MALAYALAM_LEGACY_N_RRA, MALAYALAM_STACKED_N_RRA);
+
+  // Word-final chillu without joiner -> atomic, except both protected
+  // n-rra sequences (the joiner is part of a medial conjunct context).
+  s = s.replace(/[\u0D15\u0D23\u0D28\u0D30\u0D32\u0D33]\u0D4D(?![\p{L}\p{M}])/gu, (match, offset: number) => {
+    if (s.startsWith(MALAYALAM_AMBIGUOUS_N_RRA, offset) || s.startsWith(MALAYALAM_EXPLICIT_N_RRA, offset)) return match;
     const consonant = match.codePointAt(0) as number;
     const chillu = CHILLU_BY_CONSONANT.get(consonant);
     return chillu ? cpString(chillu.atomic) : match;
@@ -58,12 +70,16 @@ export function searchKey(text: string, options: SearchKeyOptions = {}): string 
     s = out.join("");
   }
 
-  // (4) Fold joiners only in the supported script context; preserve emoji
-  // and contextual non-Indic joins so unrelated meanings do not collide.
+  // (4) Fold supported-context joiners, preserving emoji, contextual
+  // non-Indic joins, and the exact unresolved Malayalam legacy sequence.
   const chars = [...s];
   s = chars.filter((ch, i) => {
     const cp = ch.codePointAt(0);
-    return (cp !== ZWJ && cp !== ZWNJ) || protectedJoiner(chars[i-1] ?? "", chars[i+1] ?? "");
+    if (cp !== ZWJ && cp !== ZWNJ) return true;
+    if (protectedJoiner(chars[i-1] ?? "", chars[i+1] ?? "")) return true;
+    if (i < 2) return false;
+    const span = chars.slice(i-2, i+2).join("");
+    return span === MALAYALAM_AMBIGUOUS_N_RRA || span === MALAYALAM_EXPLICIT_N_RRA;
   }).join("");
 
   // (5) digits
