@@ -222,3 +222,35 @@ test("in-place mode refuses an existing offset map before changing source", () =
   assert.equal(run(["fix",input,"--in-place"]).status,2);
   assert.equal(readFileSync(input,"utf8"),AVAN_LEGACY);
 });
+
+test("JSONL rejects lossy numbers, escaped duplicate keys, and malformed Unicode before writes", () => {
+  const fixtures = [
+    '{"id":9007199254740993,"body":"safe"}',
+    '{"id":"id","meta":{"n":0.10000000000000001}}',
+    '{"id":"id","meta":{"n":1e9999}}',
+    '{"id":"id","meta":{"n":1e-9999}}',
+    '{"id":"id","meta":{"n":-0}}',
+    '{"id":"id","meta":{"n":1,"\\u006e":2}}',
+    '{"id":"id","meta":[{"x":1,"x":2}]}',
+    '{"id":"id","body":"\\ud800"}',
+    '{"id":"id","meta":'+ '['.repeat(128)+'0'+']'.repeat(128)+'}'
+  ];
+  for (const value of fixtures) {
+    assert.throws(() => parseJsonl(value), /Unsafe JSONL on line 1/);
+    const dir=mkdtempSync(join(tmpdir(),"ita-lossless-"));
+    const input=join(dir,"unsafe.jsonl");
+    writeFileSync(input,value+"\n");
+    const before=readFileSync(input);
+    const output=join(dir,"out");
+    assert.equal(run(["fix",input,"--out",output]).status,2);
+    assert.equal(existsSync(output),false);
+    assert.equal(run(["fix",input,"--in-place"]).status,2);
+    assert.deepEqual(readFileSync(input),before);
+    assert.equal(existsSync(input+".offsets.json"),false);
+  }
+});
+
+test("JSONL permits exact decimal values, valid supplementary characters and nested distinct keys", () => {
+  const raw='{"id":"9007199254740993","body":"😊","number":1.2000e-3,"meta":[{"n":0.1},{"n":0}]}';
+  assert.deepEqual(parseJsonl(raw),[{id:"9007199254740993",body:"😊",number:0.0012,meta:[{n:0.1},{n:0}]}]);
+});

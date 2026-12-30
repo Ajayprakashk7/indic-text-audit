@@ -231,3 +231,11 @@ tasks, or pick a [good first issue](https://github.com/Ajayprakashk7/indic-text-
 ## License
 
 [MIT](LICENSE)
+
+
+**JSONL integrity:** JSONL input must be unambiguous and exactly representable by
+the JavaScript JSON data model. Duplicate keys (including escaped aliases and
+nested objects), unsafe integers, nonfinite/overflowing or rounded decimals,
+negative zero, unpaired Unicode surrogates, and nesting deeper than 128 are
+rejected rather than silently rewritten. Use JSON strings for exact large
+identifiers, monetary decimals or values outside the safe number range.

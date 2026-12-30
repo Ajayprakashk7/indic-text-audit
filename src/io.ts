@@ -112,6 +112,67 @@ export function serializeCsv(headers: string[], rows: Array<Record<string, unkno
   })].join("\n") + "\n";
 }
 
+/** Normalize a JSON number's mathematical decimal spelling for comparison
+ * against JSON.stringify(Number(token)), without BigInt or huge powers. */
+function decimalIdentity(token: string): string {
+  const m = /^(-?)([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$/.exec(token);
+  if (!m) throw new Error("Invalid JSON number.");
+  const fraction = m[3] ?? "";
+  const digits = (m[2] + fraction).replace(/^0+/, "");
+  if (!digits) return m[1] + "0";
+  const exponent = Number(m[4] ?? "0") - fraction.length;
+  if (!Number.isSafeInteger(exponent)) throw new Error("JSON number exponent is out of range.");
+  const significant = digits.replace(/0+$/, "");
+  return m[1] + significant + "e" + (exponent + digits.length - significant.length);
+}
+
+/** JSON.parse silently drops duplicate keys and rounds numbers. All JSONL
+ * operations reject such ambiguous/lossy input before producing evidence or
+ * rewritten records. JSON.parse has already validated the grammar; scan its
+ * lexical tokens here, keeping per-object key sets and bounded nesting. */
+function assertLosslessJson(raw: string): void {
+  const stack: Array<Set<string> | null> = [];
+  const numeric = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
+  for (let i = 0; i < raw.length;) {
+    const ch = raw[i];
+    if (ch === "{" || ch === "[") {
+      if (stack.length >= 128) throw new Error("JSON nesting exceeds 128 levels.");
+      stack.push(ch === "{" ? new Set() : null);
+      i++;
+    } else if (ch === "}" || ch === "]") {
+      stack.pop(); i++;
+    } else if (ch === '"') {
+      const start = i++;
+      while (i < raw.length) {
+        if (raw[i] === "\\") i += 2;
+        else if (raw[i++] === '"') break;
+      }
+      const value: string = JSON.parse(raw.slice(start, i));
+      if (/\p{Surrogate}/u.test(value)) throw new Error("JSON string contains an unpaired Unicode surrogate.");
+      let after = i;
+      while (after < raw.length && /[ \t\r\n]/.test(raw[after])) after++;
+      const keys = stack[stack.length - 1];
+      if (raw[after] === ":" && keys) {
+        if (keys.has(value)) throw new Error("JSON object contains a duplicate key.");
+        keys.add(value);
+      }
+    } else if (ch === "-" || /[0-9]/.test(ch)) {
+      numeric.lastIndex = i;
+      const token = numeric.exec(raw)?.[0];
+      if (!token) throw new Error("Invalid JSON number.");
+      const value = Number(token);
+      if (!Number.isFinite(value) || Object.is(value, -0) ||
+          (Number.isInteger(value) && !Number.isSafeInteger(value)) ||
+          decimalIdentity(token) !== decimalIdentity(JSON.stringify(value))) {
+        throw new Error("JSON number cannot be represented and rewritten without loss.");
+      }
+      i = numeric.lastIndex;
+    } else {
+      i++;
+    }
+  }
+}
+
 export function parseJsonl(raw: string): Array<Record<string, unknown>> {
   const rows: Array<Record<string, unknown>> = [];
   raw.split(/\r?\n/).forEach((line, idx) => {
@@ -123,6 +184,8 @@ export function parseJsonl(raw: string): Array<Record<string, unknown>> {
     } catch {
       throw new Error(`Invalid JSON on line ${idx + 1}`);
     }
+    try { assertLosslessJson(trimmed); }
+    catch (err) { throw new Error(`Unsafe JSONL on line ${idx + 1}: ${(err as Error).message}`); }
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
       throw new Error(`JSONL line ${idx + 1} is not an object`);
     }
