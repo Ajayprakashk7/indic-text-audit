@@ -134,7 +134,7 @@ indic-text-audit: FAIL — 14 findings (9 error, 3 warning, 2 info), 5 duplicate
 
 Generated artefacts live in `examples/`: `sample-report.json/.md/.html`,
 `keys.csv`, and `fixed/corpus.csv` with `fixed/corpus.csv.offsets.json`.
-Regenerate them with `npm run example`.
+Run `npm run example` to produce a new verified example set in a uniquely created temporary directory. Committed examples are never overwritten.
 
 ## What it checks
 
@@ -219,8 +219,8 @@ node dist/cli.js analyze data/ --baseline baseline.json --as-of 2026-12-30
 
 ```bash
 npm install
-npm test        # build + node --test (40 tests)
-npm run example # regenerate examples/ reports, keys and fixed copy
+npm test        # build + node --test
+npm run example # write a new temporary report, keys and fixed copy
 ```
 
 ## Contributing

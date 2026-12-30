@@ -27,7 +27,8 @@
     "docs",
     "README.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "scripts/example.mjs"
   ],
   "homepage": "https://github.com/Ajayprakashk7/indic-text-audit",
   "keywords": [
@@ -54,7 +55,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "example": "npm run build && (node dist/cli.js analyze examples/corpus.csv --fields title,body --out examples --name sample-report --keys-out examples/keys.csv --as-of 2026-12-30; test $? -le 1) && node dist/cli.js fix examples/corpus.csv --fields title,body --out examples/fixed",
+    "example": "npm run build && node scripts/example.mjs",
     "prepack": "npm run build",
     "test": "npm run build && node --test test/*.test.mjs"
   },

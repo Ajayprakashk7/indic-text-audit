@@ -254,3 +254,20 @@ test("JSONL permits exact decimal values, valid supplementary characters and nes
   const raw='{"id":"9007199254740993","body":"😊","number":1.2000e-3,"meta":[{"n":0.1},{"n":0}]}';
   assert.deepEqual(parseJsonl(raw),[{id:"9007199254740993",body:"😊",number:0.0012,meta:[{n:0.1},{n:0}]}]);
 });
+
+test("example runner is repeatable without overwriting committed fixtures", () => {
+  const sample=join(root,"examples/sample-report.json");
+  const before=readFileSync(sample);
+  const folders=[];
+  for(let i=0;i<2;i++){
+    const result=spawnSync(process.execPath,[join(root,"scripts/example.mjs")],{encoding:"utf8",cwd:root});
+    assert.equal(result.status,0,result.stderr);
+    const directory=result.stdout.match(/Example output: (.+)/)?.[1];
+    assert.ok(directory);
+    folders.push(directory);
+    assert.ok(existsSync(join(directory,"sample-report.json")));
+    assert.ok(existsSync(join(directory,"fixed/corpus.csv.offsets.json")));
+  }
+  assert.notEqual(...folders);
+  assert.deepEqual(readFileSync(sample),before);
+});
