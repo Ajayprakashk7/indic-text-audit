@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The CLI now rejects invalid configuration keys and values before reading
+  inputs or writing fixes. Error messages identify the file and setting.
+- The CLI entry point also runs from Windows paths and paths with spaces.
+
 ## [1.0.0] - 2026-12-30
 
 ### Added

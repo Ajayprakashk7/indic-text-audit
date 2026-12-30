@@ -76,6 +76,25 @@ node dist/cli.js rules
 Exit codes: `0` pass/done, `1` findings at or above `--fail-on`,
 `2` usage or I/O error.
 
+### Configure a run
+
+Pass `--config settings.json` to `analyze`, `fix` or `keys`. All keys are optional.
+
+```json
+{
+  "fields": ["title", "body"],
+  "idField": "id",
+  "failOn": "warning",
+  "policy": { "fixSpacing": false }
+}
+```
+
+Use non-empty strings for field names and `error`, `warning`, `info` or `never` for
+`failOn`. The policy switches `anusvaraToAnusvara`, `stripStrayZwnj`, `stripZwsp`
+and `fixSpacing` take JSON booleans. A typo or a quoted value such as `"false"`
+produces a usage error (exit 2) before any output is written. The CLI checks the
+whole file, then applies command-line overrides.
+
 ## Sample run (real output)
 
 The bundled fictional corpus (`examples/corpus.csv`: invented Malayalam,

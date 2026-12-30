@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseConfig, FAIL_ON, type Config } from "./config.js";
 import { fixText } from "./fix.js";
 import { expandInputs, loadFile, serializeCsv, type LoadedFile } from "./io.js";
 import { analyzeCorpus, renderHtml, renderMarkdown, type Baseline } from "./report.js";
@@ -77,24 +79,22 @@ function flagString(flags: Map<string, string | true>, name: string): string | u
   return typeof v === "string" ? v : undefined;
 }
 
-interface Config {
-  fields?: string[];
-  idField?: string;
-  failOn?: Severity | "never";
-  policy?: PolicyOptions;
-}
-
 function loadConfig(flags: Map<string, string | true>): Config {
   const path = flagString(flags, "config");
   if (!path) return {};
-  return JSON.parse(readFileSync(path, "utf8")) as Config;
+  const text = readFileSync(path, "utf8");
+  try {
+    return parseConfig(text);
+  } catch (err) {
+    throw new Error(`Invalid config ${path}: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 function resolveOptions(flags: Map<string, string | true>, config: Config) {
   const fieldsFlag = flagString(flags, "fields");
   const failOnFlag = flagString(flags, "fail-on");
   const failOn = (failOnFlag ?? config.failOn ?? "error") as Severity | "never";
-  if (!["error", "warning", "info", "never"].includes(failOn)) {
+  if (!FAIL_ON.includes(failOn)) {
     throw new Error(`Invalid --fail-on value: ${failOn}`);
   }
   return {
@@ -268,6 +268,6 @@ export function main(argv: string[]): number {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.exitCode = main(process.argv.slice(2));
 }
