@@ -1,26 +1,55 @@
 # indic-text-audit
 
-![indic-text-audit](assets/readme-banner.png)
-
 [![CI](https://github.com/Ajayprakashk7/indic-text-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/Ajayprakashk7/indic-text-audit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Offline audit/QA for Indic text corpora — Malayalam, Hindi/Devanagari, Bengali,
-Tamil, Telugu, Kannada, Gujarati, Gurmukhi and Odia.
+**Find invisible encoding differences before they break search, deduplication
+or dataset quality.** An offline Indic text audit, with deterministic search
+keys, rule-level findings, UTF-16 offset maps and CI gates.
 
-Text copied from PDFs, CMSs and phones mixes **visually identical encodings**:
-Malayalam legacy chillu (`consonant + virama + ZWJ`) vs atomic chillu
-(U+0D7A–U+0D7F), two-part vowel signs stored decomposed, precomposed vs
-decomposed nukta letters, anusvara vs explicit nasal+virama, stray
-ZWJ/ZWNJ/ZWSP/BOM/bidi controls, and non-NFC text. Each variant renders the
-same and matches differently, so search misses, dedupe keeps duplicates,
-sorting scatters, and ML datasets learn two spellings of every word.
+[Browse the project](https://ajayprakashk7.github.io/indic-text-audit/) ·
+[Source releases](https://github.com/Ajayprakashk7/indic-text-audit/releases) ·
+[Normalization policy](docs/policy.md)
 
-`indic-text-audit` audits a corpus, reports findings with rule IDs and
-codepoint dumps, finds **duplicate clusters that only differ by encoding**,
-emits **canonical search keys** for indexing, writes **offset-preserving
-fixes**, and **gates CI** with exit codes and expiring baseline suppressions.
-Zero runtime dependencies, fully offline, deterministic.
+### Same word. Different bytes.
+
+In this fictional Malayalam example, legacy chillu and atomic chillu render
+similarly but are distinct Unicode sequences. The library detects the specific
+encoding variation and maps both to the same search key.
+
+| Input | Ending encoding | Search key |
+|---|---|---|
+| അവന്‍ | `U+0D28 U+0D4D U+200D` | അവൻ |
+| അവൻ | `U+0D7B` | അവൻ |
+
+The actual `fixText` result for the first spelling reports rule **ITA002**,
+original offset **2**, new offset **2**, and the exact before/after codepoints.
+Search keys are for indexing, not for displaying original text.
+
+Run the included synthetic corpus after building:
+
+```sh
+node dist/cli.js analyze \
+  examples/corpus.csv \
+  --fields title,body
+```
+
+```text
+FAIL — 14 findings
+9 error · 3 warning · 2 info
+5 encoding-duplicate clusters
+Exit code: 1 (CI gate)
+```
+
+This summary is taken from the actual CLI run on
+[the fictional fixture](examples/corpus.csv). See the complete
+[Markdown report](examples/sample-report.md) and
+[JSON evidence](examples/sample-report.json). The clean fixture passes.
+
+**Scope.** Malayalam, Hindi/Devanagari, Bengali, Tamil, Telugu, Kannada,
+Gujarati, Gurmukhi and Odia. Zero runtime dependencies; fully offline.
+The tool is a conservative encoding QA layer, not a linguistic proof of
+semantic equivalence. Policies and original text remain explicit.
 
 ## Why not just NFC / an existing normalizer?
 
@@ -34,19 +63,19 @@ Zero runtime dependencies, fully offline, deterministic.
   duplicates, emit search keys, or gate CI. OpenMed's IndicNormalizer is a
   clinical-text preprocessing step with the same transform-only shape.
 - This tool is the QA layer around normalization: it tells you *what* is
-  inconsistent, *where*, and *which records collide*, and it never silently
-  changes meaning — policy choices (anusvara spelling, ZWNJ-after-virama)
+  inconsistent, *where*, and *which records collide*, rather than promising meaning preservation for every text. Policy choices
+  (anusvara spelling, ZWNJ-after-virama)
   are reported, not rewritten, unless you opt in. See
   [docs/policy.md](docs/policy.md).
 
-## Quick start (<60 seconds, from source)
+## Quick start (from source)
 
-Not yet published to npm — clone and run:
+Build from source using Node.js 20 or newer:
 
 ```bash
 git clone https://github.com/Ajayprakashk7/indic-text-audit.git
 cd indic-text-audit
-npm install
+npm ci --ignore-scripts
 npm run build
 node dist/cli.js analyze examples/corpus.csv --fields title,body
 # Verdict: FAIL on the bundled fixture — see Sample run below
@@ -218,15 +247,14 @@ node dist/cli.js analyze data/ --baseline baseline.json --as-of 2026-12-30
 ## Development
 
 ```bash
-npm install
+npm ci --ignore-scripts
 npm test        # build + node --test
 npm run example # write a new temporary report, keys and fixed copy
 ```
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [ISSUES.md](ISSUES.md) for starter
-tasks, or pick a [good first issue](https://github.com/Ajayprakashk7/indic-text-audit/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidance, or pick a [good first issue](https://github.com/Ajayprakashk7/indic-text-audit/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ## License
 
