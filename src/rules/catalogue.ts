@@ -58,7 +58,7 @@ export const RULES: RuleInfo[] = [
   {
     id: "ITA010", name: "stray-zwj", severity: "warning", fixClass: "safe-fix",
     scripts: "all", codepoints: "U+200D not after a virama",
-    explanation: "Zero Width Joiner that does not follow a virama, so it requests no conjunct/half-form and is invisible junk from copy-paste. Fix removes it. ZWJ after a virama is legitimate and is not flagged here (see ITA002/ITA004).",
+    explanation: "Zero Width Joiner that does not follow a virama, so it requests no conjunct/half-form and is invisible junk from copy-paste. Fix removes it only in supported script context. Emoji and contextual other-script joins are preserved. ZWJ after a virama is legitimate and is not flagged here (see ITA002/ITA004).",
   },
   {
     id: "ITA011", name: "zwnj-after-virama", severity: "info", fixClass: "report-only",

@@ -18,6 +18,7 @@ import {
   ZWSP,
   codepointDump,
   indicDigit,
+  protectedJoiner,
   scriptOf,
 } from "./rules/tables.js";
 
@@ -165,13 +166,13 @@ export function auditText(text: string): AuditResult {
 
     // Joiners / invisible characters
     if (cp === ZWJ) {
-      if (!VIRAMAS.has(prev)) push("ITA010", i, i + 1, "Stray ZWJ (not after a virama).");
+      if (!VIRAMAS.has(prev) && !protectedJoiner(cps[i-1]?.ch ?? "", cps[i+1]?.ch ?? "")) push("ITA010", i, i + 1, "Stray ZWJ (not after a virama).");
       // ZWJ after virama: legitimate half-form request; chillu cases handled above.
       continue;
     }
     if (cp === ZWNJ) {
       if (VIRAMAS.has(prev)) push("ITA011", i, i + 1, "ZWNJ after virama: explicit halant form, kept.");
-      else push("ITA012", i, i + 1, "Stray ZWNJ (not after a virama).");
+      else if (!protectedJoiner(cps[i-1]?.ch ?? "", cps[i+1]?.ch ?? "")) push("ITA012", i, i + 1, "Stray ZWNJ (not after a virama).");
       continue;
     }
     if (cp === ZWSP) { push("ITA013", i, i + 1, "Zero Width Space."); continue; }

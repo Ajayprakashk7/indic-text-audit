@@ -18,6 +18,9 @@ The tool's core promise: **never silently change meaning.**
 - **ZWJ after a virama** requests a half-form and is kept, except the six
   Malayalam legacy-chillu sequences (which have an atomic equivalent) and
   Bengali phala position (ITA009).
+- **Emoji and other-script contextual joiners** are preserved in audit, fix and
+  search keys. The supported Indic/Latin repair model must not silently
+  split an emoji ZWJ sequence or change a Persian ZWNJ spelling.
 - **Mixed-script words and digit mixing** are report-only: a human decides
   whether they are typos or deliberate.
 - **Spacing** fixes are opt-in (`--fix-spacing`) because repeated spaces
