@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync, lstatSync, renameSync, unlinkSync, realpathSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { parseConfig, FAIL_ON, type Config } from "./config.js";
 import { fixText } from "./fix.js";
 import { expandInputs, loadFile, serializeCsv, type LoadedFile } from "./io.js";
@@ -316,6 +316,9 @@ export function main(argv: string[]): number {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
-}
+let invokedDirectly = false;
+try {
+  invokedDirectly = Boolean(process.argv[1]) &&
+    realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+} catch { invokedDirectly = false; }
+if (invokedDirectly) process.exitCode = main(process.argv.slice(2));

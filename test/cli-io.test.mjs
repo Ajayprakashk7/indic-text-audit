@@ -271,3 +271,20 @@ test("example runner is repeatable without overwriting committed fixtures", () =
   assert.notEqual(...folders);
   assert.deepEqual(readFileSync(sample),before);
 });
+
+test("installed CLI symlink executes the command instead of falsely exiting success", {skip:process.platform==="win32"},()=>{
+  const dir=mkdtempSync(join(tmpdir(),"ita-installed-bin-"));
+  const bin=join(dir,"indic-text-audit");
+  symlinkSync(cli,bin);
+  const help=spawnSync(process.execPath,[bin,"--help"],{encoding:"utf8"});
+  assert.equal(help.status,0);
+  assert.match(help.stdout,/analyze/);
+  const file=join(dir,"fixture.txt");
+  writeFileSync(file,"a\u200Bb");
+  const result=spawnSync(process.execPath,[bin,"analyze",file,"--format","json"],{encoding:"utf8"});
+  assert.equal(result.status,0);
+  assert.equal(JSON.parse(result.stdout).totals.countsByRule.ITA013,1);
+  const out=join(dir,"fixed");
+  assert.equal(spawnSync(process.execPath,[bin,"fix",file,"--out",out],{encoding:"utf8"}).status,0);
+  assert.equal(readFileSync(join(out,"fixture.txt"),"utf8"),"ab");
+});
