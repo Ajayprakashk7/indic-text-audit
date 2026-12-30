@@ -2,6 +2,9 @@
 
 ![indic-text-audit](assets/readme-banner.png)
 
+[![CI](https://github.com/Ajayprakashk7/indic-text-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/Ajayprakashk7/indic-text-audit/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Offline audit/QA for Indic text corpora — Malayalam, Hindi/Devanagari, Bengali,
 Tamil, Telugu, Kannada, Gujarati, Gurmukhi and Odia.
 
@@ -36,7 +39,7 @@ Zero runtime dependencies, fully offline, deterministic.
   are reported, not rewritten, unless you opt in. See
   [docs/policy.md](docs/policy.md).
 
-## Install (from source)
+## Quick start (<60 seconds, from source)
 
 Not yet published to npm — clone and run:
 
@@ -45,13 +48,14 @@ git clone https://github.com/Ajayprakashk7/indic-text-audit.git
 cd indic-text-audit
 npm install
 npm run build
-node dist/cli.js --help
+node dist/cli.js analyze examples/corpus.csv --fields title,body
+# Verdict: FAIL on the bundled fixture — see Sample run below
 ```
 
 Requires Node.js >= 20. No runtime dependencies (TypeScript is a dev
 dependency only).
 
-## Quick start
+## Usage
 
 ```bash
 # Audit a corpus (CSV/JSONL text fields, .txt/.md files, or directories)
@@ -75,25 +79,6 @@ node dist/cli.js rules
 
 Exit codes: `0` pass/done, `1` findings at or above `--fail-on`,
 `2` usage or I/O error.
-
-### Configure a run
-
-Pass `--config settings.json` to `analyze`, `fix` or `keys`. All keys are optional.
-
-```json
-{
-  "fields": ["title", "body"],
-  "idField": "id",
-  "failOn": "warning",
-  "policy": { "fixSpacing": false }
-}
-```
-
-Use non-empty strings for field names and `error`, `warning`, `info` or `never` for
-`failOn`. The policy switches `anusvaraToAnusvara`, `stripStrayZwnj`, `stripZwsp`
-and `fixSpacing` take JSON booleans. A typo or a quoted value such as `"false"`
-produces a usage error (exit 2) before any output is written. The CLI checks the
-whole file, then applies command-line overrides.
 
 ## Sample run (real output)
 
@@ -236,5 +221,11 @@ npm test        # build + node --test (40 tests)
 npm run example # regenerate examples/ reports, keys and fixed copy
 ```
 
-Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and
-[ISSUES.md](ISSUES.md) for starter tasks. MIT licensed.
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [ISSUES.md](ISSUES.md) for starter
+tasks, or pick a [good first issue](https://github.com/Ajayprakashk7/indic-text-audit/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+
+## License
+
+[MIT](LICENSE)
